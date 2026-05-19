@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Global Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // --- Entity Validations ---
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+             && data.xp is number && data.xp >= 0
+             && data.level is string && data.level.size() <= 32
+             && (!data.keys().hasAny(['completedMissionIds']) || data.completedMissionIds is list)
+             && (!data.keys().hasAny(['missionScores']) || data.missionScores is map)
+             && (!data.keys().hasAny(['achievements']) || data.achievements is list)
+             && data.lastActive is string
+             && data.keys().hasAll(['uid', 'xp', 'level', 'lastActive'])
+             && data.keys().size() <= 15;
+    }
+
+    function isUpdateAction(current, incoming) {
+      return incoming.uid == current.uid // uid immutable
+             && (
+               // Action: Sync/Daily Streak/Profile Update
+               (incoming.diff(current).affectedKeys().hasOnly(['streak', 'lastActive', 'displayName', 'photoURL', 'email'])) ||
+               // Action: Complete Mission
+               (incoming.diff(current).affectedKeys().hasOnly(['xp', 'missionScores', 'completedMissionIds', 'level', 'lastActive'])) ||
+               // Action: Award Achievement
+               (incoming.diff(current).affectedKeys().hasOnly(['achievements', 'lastActive']))
+             );
+    }
+
+    function isValidChatMessage(data) {
+      return data.role in ['user', 'model']
+             && data.parts is list && data.parts.size() > 0
+             && data.parts[0].text is string && data.parts[0].text.size() <= 5000
+             && data.timestamp == request.time
+             && data.keys().hasAll(['role', 'parts', 'timestamp'])
+             && data.keys().size() <= 6;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- User Profiles ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming())
+                    && isUpdateAction(existing(), incoming());
+      
+      // --- Chat History ---
+      match /chats/{chatId} {
+        allow list, get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidChatMessage(incoming()) && isValidId(chatId);
+        allow update, delete: if false; // Messages are immutable
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SteveCoach",
+  "description": "AI-powered English coaching for Tamil speakers using bilingual logic, gamification, and interactive mascot Steve.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["AI Coaching", "Tamil-English Logic", "Gamified Learning"]
+}
