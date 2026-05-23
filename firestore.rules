@@ -5,6 +5,7 @@ service cloud.firestore {
     // --- Global Helpers ---
     function isSignedIn() { return request.auth != null; }
     function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isVerifiedOwner(userId) { return isOwner(userId) && request.auth.token.email_verified == true; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
@@ -17,20 +18,31 @@ service cloud.firestore {
              && (!data.keys().hasAny(['completedMissionIds']) || data.completedMissionIds is list)
              && (!data.keys().hasAny(['missionScores']) || data.missionScores is map)
              && (!data.keys().hasAny(['achievements']) || data.achievements is list)
+             && (!data.keys().hasAny(['dailyProgress']) || data.dailyProgress is list)
+             && (!data.keys().hasAny(['streak']) || data.streak is number)
+             && (!data.keys().hasAny(['longestStreak']) || data.longestStreak is number)
+             && (!data.keys().hasAny(['vocabularyMastered']) || data.vocabularyMastered is number)
+             && (!data.keys().hasAny(['roleplaysCompleted']) || data.roleplaysCompleted is number)
+             && (!data.keys().hasAny(['testsCompletedCount']) || data.testsCompletedCount is number)
+             && (!data.keys().hasAny(['voiceMinutes']) || data.voiceMinutes is number)
              && data.lastActive is string
              && data.keys().hasAll(['uid', 'xp', 'level', 'lastActive'])
-             && data.keys().size() <= 15;
+             && data.keys().size() <= 20;
     }
 
     function isUpdateAction(current, incoming) {
       return incoming.uid == current.uid // uid immutable
              && (
-               // Action: Sync/Daily Streak/Profile Update
-               (incoming.diff(current).affectedKeys().hasOnly(['streak', 'lastActive', 'displayName', 'photoURL', 'email'])) ||
-               // Action: Complete Mission
-               (incoming.diff(current).affectedKeys().hasOnly(['xp', 'missionScores', 'completedMissionIds', 'level', 'lastActive'])) ||
-               // Action: Award Achievement
-               (incoming.diff(current).affectedKeys().hasOnly(['achievements', 'lastActive']))
+               // Action 1: Sync / Daily Streak / Profile Update
+               (incoming.diff(current).affectedKeys().hasOnly(['streak', 'longestStreak', 'lastActive', 'displayName', 'photoURL', 'email'])) ||
+               // Action 2: Complete Mission / Level Up / Achievement
+               (incoming.diff(current).affectedKeys().hasOnly(['xp', 'missionScores', 'completedMissionIds', 'testsCompletedCount', 'level', 'lastActive', 'achievements'])) ||
+               // Action 3: Complete Roleplay / Achievement
+               (incoming.diff(current).affectedKeys().hasOnly(['xp', 'roleplaysCompleted', 'lastActive', 'achievements'])) ||
+               // Action 4: Award Achievements (Direct xp/achievements updates)
+               (incoming.diff(current).affectedKeys().hasOnly(['achievements', 'xp'])) ||
+               // Action 5: Track other learning stats
+               (incoming.diff(current).affectedKeys().hasOnly(['vocabularyMastered', 'voiceMinutes', 'lastActive']))
              );
     }
 
@@ -51,14 +63,14 @@ service cloud.firestore {
     // --- User Profiles ---
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
-      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
-      allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming())
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidUser(incoming())
                     && isUpdateAction(existing(), incoming());
       
       // --- Chat History ---
       match /chats/{chatId} {
         allow list, get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidChatMessage(incoming()) && isValidId(chatId);
+        allow create: if isVerifiedOwner(userId) && isValidChatMessage(incoming()) && isValidId(chatId);
         allow update, delete: if false; // Messages are immutable
       }
     }
