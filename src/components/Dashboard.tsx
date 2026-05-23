@@ -435,34 +435,44 @@ export const Dashboard: React.FC<DashboardProps> = ({ stats, profile, onSelectMi
 
       {/* Achievements Section Snippet */}
       {profile && profile.achievements.length > 0 && (
-        <div className="space-y-8 pt-12 border-t border-slate-100">
-          <div className="flex items-center gap-3">
-             <Trophy size={28} className="text-amber-500" />
-             <h3 className={cn("text-2xl md:text-3xl font-black", theme === 'midnight' ? "text-white" : "text-slate-800")}>My Milestones</h3>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {profile.achievements.map((ach) => {
-              const details = ACHIEVEMENTS.find(a => a.id === ach.id);
-              return (
-                <motion.div
-                  key={ach.id}
-                  whileHover={{ y: -4 }}
-                  className={cn(
-                    "p-6 rounded-[2rem] border flex items-center gap-4 transition-all shadow-sm",
-                    theme === 'midnight' ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100 hover:border-blue-100"
-                  )}
-                >
-                  <div className="text-4xl bg-slate-50 p-2 rounded-xl">{details?.icon || '🏆'}</div>
-                  <div>
-                    <h4 className="font-black text-sm text-slate-800">{details?.title}</h4>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{details?.description}</p>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+         <div className="space-y-8 pt-12 border-t border-slate-100">
+           <div className="flex items-center gap-3">
+              <Trophy size={28} className="text-amber-500" />
+              <h3 className={cn("text-2xl md:text-3xl font-black", theme === 'midnight' ? "text-white" : "text-slate-800")}>My Milestones</h3>
+           </div>
+           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+             {(() => {
+               const uniqueAchs: typeof profile.achievements = [];
+               const seen = new Set<string>();
+               for (const a of profile.achievements) {
+                 if (!seen.has(a.id)) {
+                   seen.add(a.id);
+                   uniqueAchs.push(a);
+                 }
+               }
+               return uniqueAchs.map((ach, idx) => {
+                 const details = ACHIEVEMENTS.find(a => a.id === ach.id);
+                 return (
+                   <motion.div
+                     key={`${ach.id}_${idx}`}
+                     whileHover={{ y: -4 }}
+                     className={cn(
+                       "p-6 rounded-[2rem] border flex items-center gap-4 transition-all shadow-sm",
+                       theme === 'midnight' ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100 hover:border-blue-100"
+                     )}
+                   >
+                     <div className="text-4xl bg-slate-50 p-2 rounded-xl">{details?.icon || '🏆'}</div>
+                     <div>
+                       <h4 className="font-black text-sm text-slate-800">{details?.title}</h4>
+                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">{details?.description}</p>
+                     </div>
+                   </motion.div>
+                 );
+               });
+             })()}
+           </div>
+         </div>
+       )}
 
       {/* Settings / Danger Zone */}
       <div className="pt-12 border-t border-slate-100 flex flex-col items-center gap-4">

@@ -158,6 +158,7 @@ export const ROLEPLAY_SCENARIOS: RoleplayScenario[] = [
 ];
 
 export interface ChatMessage {
+  id?: string;
   role: 'user' | 'model';
   text: string;
   tamilTranslation?: string;

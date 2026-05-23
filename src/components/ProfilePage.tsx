@@ -181,11 +181,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {ACHIEVEMENTS.map((achievement) => {
+          {ACHIEVEMENTS.map((achievement, idx) => {
             const isUnlocked = profile.achievements.some(a => a.id === achievement.id);
             return (
               <motion.div
-                key={achievement.id}
+                key={`${achievement.id}_${idx}`}
                 whileHover={{ scale: 1.02 }}
                 className={cn(
                   "p-4 rounded-2xl border flex items-center gap-4 transition-all",

@@ -77,7 +77,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
             []
           );
           const cleanResponse = response.replace(/\[.*?\]/g, '').trim();
-          setMessages([{ role: 'model', text: cleanResponse }]);
+          setMessages([{ id: `steve-welcome-${Date.now()}`, role: 'model', text: cleanResponse }]);
           setIsSteveThinking(false);
           setSteveMood('happy');
           if (autoSpeak) speakText(cleanResponse);
@@ -155,7 +155,8 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const handleSend = async (text: string) => {
     if (!text.trim() || isFinished) return;
 
-    const newMessages: ChatMessage[] = [...messages, { role: 'user', text }];
+    const userMsgId = `user-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const newMessages: ChatMessage[] = [...messages, { id: userMsgId, role: 'user', text }];
     setMessages(newMessages);
     setInputText('');
     setIsSteveThinking(true);
@@ -171,18 +172,27 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
       ? `${text} (Steve, wrap up the scenario now. If they succeeded, say MISSION COMPLETE and give a score out of 100.)`
       : text;
 
-    const response = await chatWithSteve(prompt, history);
-    const moodMatch = response.match(/\[(HAPPY|THINKING|PROUD|NEUTRAL)\]/i);
-    setSteveMood(moodMatch ? moodMatch[1].toLowerCase() as any : 'happy');
+    try {
+      const response = await chatWithSteve(prompt, history);
+      const moodMatch = response.match(/\[(HAPPY|THINKING|PROUD|NEUTRAL)\]/i);
+      setSteveMood(moodMatch ? moodMatch[1].toLowerCase() as any : 'happy');
 
-    const cleanResponse = response.replace(/\[.*?\]/g, '').trim();
-    setMessages([...newMessages, { role: 'model', text: cleanResponse }]);
-    setIsSteveThinking(false);
-    if (autoSpeak) speakText(cleanResponse);
+      const cleanResponse = response.replace(/\[.*?\]/g, '').trim();
+      const modelMsgId = `steve-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      setMessages([...newMessages, { id: modelMsgId, role: 'model', text: cleanResponse }]);
+      if (autoSpeak) speakText(cleanResponse);
 
-    if (cleanResponse.toUpperCase().includes("MISSION COMPLETE") || cleanResponse.toUpperCase().includes("WELL DONE")) {
-       setSteveMood('proud');
-       setIsFinished(true);
+      if (cleanResponse.toUpperCase().includes("MISSION COMPLETE") || cleanResponse.toUpperCase().includes("WELL DONE")) {
+         setSteveMood('proud');
+         setIsFinished(true);
+      }
+    } catch (err) {
+      console.error("Steve chat error: ", err);
+      const errorMsgId = `error-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      setMessages([...newMessages, { id: errorMsgId, role: 'model', text: "I'm having a hard time thinking right now. Could you please send that again or try in a moment? [THINKING]" }]);
+      setSteveMood('thinking');
+    } finally {
+      setIsSteveThinking(false);
     }
   };
 
@@ -286,10 +296,16 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
         >
           <AnimatePresence mode="wait">
             {!isQuizMode ? (
-              <div className="space-y-4 md:space-y-6">
+              <motion.div
+                key="chat-mode"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="space-y-4 md:space-y-6"
+              >
                 {messages.map((msg, idx) => (
                   <motion.div
-                    key={idx}
+                    key={msg.id || `${msg.role}-${idx}`}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={cn(
@@ -319,7 +335,26 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
                     </div>
                   </motion.div>
                 ))}
-              </div>
+
+                {isSteveThinking && (
+                  <motion.div
+                    key="steve-typing-indicator"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex justify-start"
+                  >
+                    <div className={cn(
+                      "p-4 flex gap-1",
+                      theme === 'brutalist' ? "bg-white border-2 border-black" : "bg-slate-50 rounded-2xl rounded-tl-none"
+                    )}>
+                      <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1 }} className="w-2 h-2 bg-blue-400 rounded-full" />
+                      <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 bg-blue-400 rounded-full" />
+                      <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 bg-blue-400 rounded-full" />
+                    </div>
+                  </motion.div>
+                )}
+              </motion.div>
             ) : (
               <motion.div 
                 key={currentQuestionIdx}
@@ -352,7 +387,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 pt-4">
-                  {currentQuestion?.options?.map((option) => {
+                  {currentQuestion?.options?.map((option, choiceIdx) => {
                     const isSelected = selectedOption === option;
                     const isCorrectOption = option === currentQuestion.correctAnswer;
                     
@@ -368,7 +403,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
 
                     return (
                       <motion.button
-                        key={option}
+                        key={`${option}-${choiceIdx}`}
                         whileTap={{ scale: 0.98 }}
                         disabled={showAnswerFeedback}
                         onClick={() => handleSelectOption(option)}
@@ -472,23 +507,6 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
                     <RefreshCw size={16} />
                     Try Again
                   </button>
-                </div>
-              </motion.div>
-            )}
-
-            {isSteveThinking && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="flex justify-start"
-              >
-                <div className={cn(
-                  "p-4 flex gap-1",
-                  theme === 'brutalist' ? "bg-white border-2 border-black" : "bg-slate-50 rounded-2xl rounded-tl-none"
-                )}>
-                  <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1 }} className="w-2 h-2 bg-blue-400 rounded-full" />
-                  <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 bg-blue-400 rounded-full" />
-                  <motion.div animate={{ opacity: [0.2, 1, 0.2] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 bg-blue-400 rounded-full" />
                 </div>
               </motion.div>
             )}

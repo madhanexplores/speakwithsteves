@@ -92,7 +92,7 @@ export const AchievementsPage: React.FC<AchievementsPageProps> = ({ profile, the
 
           return (
             <motion.div
-              key={achievement.id}
+              key={`${achievement.id}_${idx}`}
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: idx * 0.03 }}

@@ -48,7 +48,7 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
   const handleStartRoleplay = (scenario: RoleplayScenario) => {
     setActiveScenario(scenario);
     setMessages([
-      { role: 'model', text: scenario.initialMessage }
+      { id: `rp-init-${Date.now()}`, role: 'model', text: scenario.initialMessage }
     ]);
   };
 
@@ -57,7 +57,8 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
 
     const userMessage = input.trim();
     setInput('');
-    setMessages(prev => [...prev, { role: 'user', text: userMessage }]);
+    const userMsgId = `rp-user-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    setMessages(prev => [...prev, { id: userMsgId, role: 'user', text: userMessage }]);
     setIsTyping(true);
 
     // Prepare roleplay prompt context
@@ -88,7 +89,8 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
     
     try {
       const response = await chatWithSteve(`${roleplayContext}\nUser says: ${userMessage}`, history);
-      setMessages(prev => [...prev, { role: 'model', text: response }]);
+      const modelMsgId = `rp-steve-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      setMessages(prev => [...prev, { id: modelMsgId, role: 'model', text: response }]);
     } catch (error) {
       console.error(error);
     } finally {
@@ -219,7 +221,7 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
           <AnimatePresence>
             {messages.map((msg, idx) => (
               <motion.div
-                key={idx}
+                key={msg.id || `${msg.role}-${idx}`}
                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 className={cn(
@@ -245,6 +247,7 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
             ))}
             {isTyping && (
               <motion.div 
+                key="steve-rp-typing"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="flex items-center gap-2 text-slate-400 font-black text-[10px] uppercase tracking-widest"
@@ -277,7 +280,7 @@ export const RoleplayMode: React.FC<RoleplayModeProps> = ({ onExit, onComplete, 
                   Complete Roleplay (+{activeScenario.xpReward} XP)
                 </button>
                 <button 
-                  onClick={() => setMessages(prev => [...prev, { role: 'model', text: "Keep going! You're doing great. What else would you like to discuss in this scenario?" }])}
+                  onClick={() => setMessages(prev => [...prev, { id: `rp-steve-continue-${Date.now()}`, role: 'model', text: "Keep going! You're doing great. What else would you like to discuss in this scenario?" }])}
                   className="flex items-center justify-center gap-2 px-8 py-3 bg-blue-50 text-blue-600 rounded-2xl font-black text-xs hover:bg-blue-100 transition-all uppercase tracking-widest min-w-[200px]"
                 >
                   <Zap size={16} />

@@ -24,6 +24,18 @@ const INITIAL_STATS: UserStats = {
 
 export async function checkAchievements(profile: UserProfile): Promise<{ unlocked: any[], newProfile: UserProfile }> {
   const newlyUnlocked: any[] = [];
+  
+  // Deduplicate any pre-existing achievements to enforce strict uniqueness and prevent React unique key warnings
+  const uniqueAchievements: { id: string; date: string }[] = [];
+  const seenIds = new Set<string>();
+  for (const ach of (profile.achievements || [])) {
+    if (!seenIds.has(ach.id)) {
+      seenIds.add(ach.id);
+      uniqueAchievements.push(ach);
+    }
+  }
+  profile.achievements = uniqueAchievements;
+
   const currentAchievementIds = new Set(profile.achievements.map(a => a.id));
   
   for (const achievement of ACHIEVEMENTS) {
